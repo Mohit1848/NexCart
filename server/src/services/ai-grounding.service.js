@@ -207,15 +207,18 @@ export const getOfflineCatalogResponse = async (userMessage) => {
     });
   }
 
-  // If still empty, return top active products
-  if (products.length === 0) {
+  // Only use general suggestions when the customer supplied no recognized filter.
+  // Falling back after a filtered search would violate the customer's budget.
+  if (products.length === 0 && !matchedSearch && !maxPrice) {
     products = (await getAllActiveCatalogProducts()).slice(0, 4);
   }
 
-  let reply = 'Here are relevant products from our live catalog:';
-  if (maxPrice) {
+  let reply = products.length === 0
+    ? 'No products match those requirements. Try a different search or budget.'
+    : 'Here are relevant products from our live catalog:';
+  if (products.length > 0 && maxPrice) {
     reply = `Here are items from our catalog priced under ₹${maxPrice.toLocaleString('en-IN')}:`;
-  } else if (matchedSearch) {
+  } else if (products.length > 0 && matchedSearch) {
     reply = `Here are matching items from our live catalog:`;
   }
 

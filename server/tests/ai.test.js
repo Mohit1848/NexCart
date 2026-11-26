@@ -192,6 +192,12 @@ describe('Phase 8: OpenAI-Powered AI Shopping Assistant Test Suite', () => {
   });
 
   describe('4. Graceful Degradation / Offline Catalog Fallback', () => {
+    it('does not recommend unrelated or over-budget products when no match exists', async () => {
+      const result = await getOfflineCatalogResponse('headphones under 1');
+      expect(result.products).toEqual([]);
+      expect(result.reply).toMatch(/no products match/i);
+    });
+
     it('should gracefully handle offline assistant without crashing server', async () => {
       // Mock isOpenAIAvailable to false
       vi.spyOn(openaiConfig, 'isOpenAIAvailable').mockReturnValue(false);
