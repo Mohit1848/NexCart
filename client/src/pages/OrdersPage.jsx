@@ -232,7 +232,23 @@ export const OrdersPage = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-3">
+                  <div className="flex items-center space-x-2 sm:space-x-3">
+                    {order.paymentStatus === 'paid' ? (
+                      <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Paid</span>
+                      </span>
+                    ) : order.paymentStatus === 'failed' ? (
+                      <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                        <AlertCircle className="w-3 h-3" />
+                        <span>Failed</span>
+                      </span>
+                    ) : order.status !== 'cancelled' ? (
+                      <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                        <CreditCard className="w-3 h-3" />
+                        <span>Unpaid</span>
+                      </span>
+                    ) : null}
                     {getStatusBadge(order.status)}
                     <Link
                       to={`/orders/${order.id}`}

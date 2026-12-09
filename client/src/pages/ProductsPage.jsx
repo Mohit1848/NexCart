@@ -19,6 +19,7 @@ export const ProductsPage = () => {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [searchMode, setSearchMode] = useState(null);
 
   // Read current query state from URL
   const currentCategory = searchParams.get('category') || '';
@@ -26,6 +27,9 @@ export const ProductsPage = () => {
   const currentPage = parseInt(searchParams.get('page') || '1', 10);
   const currentSortBy = searchParams.get('sortBy') || 'created_at';
   const currentOrder = searchParams.get('order') || 'desc';
+  const currentMode = searchParams.get('mode') || 'keyword';
+  const currentMaxPrice = searchParams.get('maxPrice') || '';
+  const [maxPriceInput, setMaxPriceInput] = useState(currentMaxPrice);
 
   const [searchInput, setSearchInput] = useState(currentSearch);
 
@@ -41,6 +45,8 @@ export const ProductsPage = () => {
     setSearchInput(currentSearch);
   }, [currentSearch]);
 
+  useEffect(() => { setMaxPriceInput(currentMaxPrice); }, [currentMaxPrice]);
+
   // Fetch products whenever search params change
   useEffect(() => {
     const loadProducts = async () => {
@@ -53,11 +59,14 @@ export const ProductsPage = () => {
           limit: 12,
           category: currentCategory || undefined,
           search: currentSearch || undefined,
+          mode: currentMode,
+          maxPrice: currentMaxPrice || undefined,
           sortBy: currentSortBy,
           order: currentOrder
         });
 
         setProducts(data.products || []);
+        setSearchMode(data.searchMode || 'keyword');
         setPagination(data.pagination);
       } catch (err) {
         console.error('Failed to fetch products:', err);
@@ -68,7 +77,7 @@ export const ProductsPage = () => {
     };
 
     loadProducts();
-  }, [currentCategory, currentSearch, currentPage, currentSortBy, currentOrder]);
+  }, [currentCategory, currentSearch, currentPage, currentSortBy, currentOrder, currentMode, currentMaxPrice]);
 
   const updateParam = (key, value) => {
     const newParams = new URLSearchParams(searchParams);
@@ -91,6 +100,7 @@ export const ProductsPage = () => {
 
   const handleClearFilters = () => {
     setSearchInput('');
+    setMaxPriceInput('');
     setSearchParams({});
   };
 
@@ -110,7 +120,7 @@ export const ProductsPage = () => {
       <div>
         <h1 className="text-3xl font-extrabold text-navy-900 tracking-tight">Store Catalog</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Explore authentic tech products, audio devices, and wearables grounded in PostgreSQL.
+          Discover electronics, audio, wearables, and workspace essentials.
         </p>
       </div>
 
@@ -143,6 +153,10 @@ export const ProductsPage = () => {
 
           {/* Sort Selector */}
           <div className="flex items-center space-x-3 w-full md:w-auto justify-end">
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={currentMode === 'semantic'} onChange={(e) => updateParam('mode', e.target.checked ? 'semantic' : '')} />
+              Smart search
+            </label>
             <div className="flex items-center space-x-2 text-slate-600 text-sm font-medium">
               <ArrowUpDown className="w-4 h-4 text-slate-400" />
               <span className="hidden sm:inline">Sort:</span>
@@ -161,6 +175,12 @@ export const ProductsPage = () => {
         </div>
 
         {/* Category Filter Pills */}
+        <form className="flex items-center gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); updateParam('maxPrice', maxPriceInput); }}>
+          <label htmlFor="max-price">Maximum price (₹)</label>
+          <input id="max-price" type="number" min="0" step="0.01" value={maxPriceInput}
+            onChange={(e) => setMaxPriceInput(e.target.value)} className="w-32 rounded-lg border border-slate-200 px-3 py-2" />
+          <button type="submit" className="rounded-lg bg-slate-100 px-3 py-2 font-semibold">Apply</button>
+        </form>
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
           <button
             onClick={() => updateParam('category', '')}
@@ -186,7 +206,7 @@ export const ProductsPage = () => {
             </button>
           ))}
 
-          {(currentCategory || currentSearch) && (
+          {(currentCategory || currentSearch || currentMaxPrice) && (
             <button
               onClick={handleClearFilters}
               className="text-xs text-red-600 hover:text-red-700 font-semibold flex items-center space-x-1 ml-auto"
@@ -204,6 +224,9 @@ export const ProductsPage = () => {
           Showing <strong className="text-navy-900">{products.length}</strong> of{' '}
           <strong className="text-navy-900">{pagination.totalItems}</strong> products
         </span>
+        {currentMode === 'semantic' && currentSearch && searchMode === 'keyword' && !loading && (
+          <span>Smart search unavailable; showing keyword results.</span>
+        )}
       </div>
 
       {/* Product Grid / Loading / Empty States */}

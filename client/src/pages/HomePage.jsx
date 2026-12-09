@@ -19,7 +19,7 @@ export const HomePage = () => {
         setLoading(true);
         const [cats, prodsData] = await Promise.all([
           fetchCategories(),
-          fetchProducts({ limit: 4, sortBy: 'created_at', order: 'desc' })
+          fetchProducts({ limit: 8, sortBy: 'created_at', order: 'desc' })
         ]);
         setCategories(cats);
         setFeaturedProducts(prodsData.products || []);
@@ -49,12 +49,12 @@ export const HomePage = () => {
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight">
             Curated Tech & Gadgets, <br />
             <span className="bg-gradient-to-r from-blue-400 via-sky-300 to-indigo-400 bg-clip-text text-transparent">
-              Built on PostgreSQL Precision
+              Picked for Everyday Life
             </span>
           </h1>
 
           <p className="text-base sm:text-lg text-slate-300 max-w-2xl mx-auto leading-relaxed">
-            Experience lightning-fast product discovery with full database integrity. Browse noise-cancelling audio, AMOLED wearables, and high-performance developer hardware.
+            Find your next favorite in audio, wearables, electronics, and workspace essentials.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
@@ -127,7 +127,7 @@ export const HomePage = () => {
           <div>
             <span className="text-xs font-bold text-amber-600 uppercase tracking-wider flex items-center space-x-1">
               <Flame className="w-3.5 h-3.5" />
-              <span>Trending Now</span>
+              <span>Shop the collection</span>
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-navy-900 mt-1">Featured Tech Gear</h2>
           </div>

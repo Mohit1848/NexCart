@@ -9,11 +9,12 @@ import {
 } from '../controllers/product.controller.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { authorize } from '../middleware/authorize.js';
+import { aiRateLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 
 // Public Customer Storefront Endpoints
-router.get('/', listProducts);
+router.get('/', (req, res, next) => req.query.mode === 'semantic' ? aiRateLimiter(req, res, next) : next(), listProducts);
 router.get('/slug/:slug', getBySlug);
 router.get('/:id', getById);
 

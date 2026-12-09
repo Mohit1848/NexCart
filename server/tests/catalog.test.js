@@ -161,7 +161,9 @@ describe('Phase 4: Product & Category REST APIs Test Suite', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.products.length).toBeGreaterThan(0);
-      expect(res.body.data.products[0].name).toContain('Headphones');
+      expect(res.body.data.products.every(product =>
+        `${product.name} ${product.description || ''} ${product.slug}`.toLowerCase().includes('headphones')
+      )).toBe(true);
     });
 
     it('should sort products by price ASC (GET /api/products?sortBy=price&order=asc)', async () => {

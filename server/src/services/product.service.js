@@ -16,6 +16,7 @@ export const getProducts = async ({
   limit = 12,
   category = null,
   search = null,
+  maxPrice = null,
   sortBy = 'created_at',
   order = 'desc',
   stockStatus = 'all',
@@ -55,6 +56,11 @@ export const getProducts = async ({
     whereClauses.push(`(p.name ILIKE $${paramIdx} OR p.slug ILIKE $${paramIdx} OR p.description ILIKE $${paramIdx})`);
     params.push(`%${search}%`);
     paramIdx++;
+  }
+
+  if (maxPrice !== null) {
+    whereClauses.push(`p.price <= $${paramIdx++}`);
+    params.push(maxPrice);
   }
 
   const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';

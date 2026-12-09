@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useSearchParams } from 'react-router-dom';
 import {
   Package,
   ArrowLeft,
@@ -12,28 +12,72 @@ import {
   ShieldCheck,
   Receipt,
   Loader2,
-  ShoppingBag
+  ShoppingBag,
+  CreditCard,
+  ExternalLink,
+  Ban
 } from 'lucide-react';
-import { fetchOrderByIdApi, formatCurrency } from '../api/client';
+import {
+  fetchOrderByIdApi,
+  formatCurrency,
+  verifyPaymentApi,
+  createCheckoutSessionApi,
+  cancelPaymentApi
+} from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export const OrderDetailPage = () => {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
+  const [paymentNotice, setPaymentNotice] = useState(null);
+  const [initiatingPayment, setInitiatingPayment] = useState(false);
+  const [cancellingOrder, setCancellingOrder] = useState(false);
 
+  const paymentParam = searchParams.get('payment');
+  const sessionIdParam = searchParams.get('session_id');
+
+  // Load and verify order on mount
   useEffect(() => {
     let isMounted = true;
 
-    const loadOrder = async () => {
+    const loadAndVerifyOrder = async () => {
       setLoading(true);
       setError(null);
 
       try {
-        const orderData = await fetchOrderByIdApi(id);
+        let orderData = await fetchOrderByIdApi(id);
+
+        // If returned from Stripe with success or session_id, verify authoritatively with Stripe
+        if (paymentParam === 'success' || sessionIdParam) {
+          setVerifyingPayment(true);
+          try {
+            const verifyResult = await verifyPaymentApi(id);
+            if (verifyResult?.paid) {
+              setPaymentNotice({
+                type: 'success',
+                message: 'Stripe payment verified successfully! Your order is now processing.'
+              });
+              // Reload order data to reflect paid status
+              orderData = await fetchOrderByIdApi(id);
+            }
+          } catch (vErr) {
+            console.warn('Payment verification notice:', vErr.message);
+          } finally {
+            if (isMounted) setVerifyingPayment(false);
+          }
+        } else if (paymentParam === 'cancelled') {
+          setPaymentNotice({
+            type: 'warning',
+            message: 'Stripe payment was cancelled. Your order remains pending and items reserved for 30 minutes. You can complete payment below.'
+          });
+        }
+
         if (isMounted) {
           setOrder(orderData);
         }
@@ -53,12 +97,60 @@ export const OrderDetailPage = () => {
       }
     };
 
-    loadOrder();
+    loadAndVerifyOrder();
 
     return () => {
       isMounted = false;
     };
-  }, [id]);
+  }, [id, paymentParam, sessionIdParam]);
+
+  // Handle customer paying for an unpaid pending order
+  const handlePayNow = async () => {
+    try {
+      setInitiatingPayment(true);
+      setPaymentNotice(null);
+      const sessionData = await createCheckoutSessionApi(order.id);
+      if (sessionData?.sessionUrl) {
+        window.location.href = sessionData.sessionUrl;
+      }
+    } catch (err) {
+      console.error('Failed to initiate payment:', err);
+      setPaymentNotice({
+        type: 'error',
+        message:
+          err.response?.data?.error?.message ||
+          'Unable to initiate Stripe payment session. Please try again.'
+      });
+    } finally {
+      setInitiatingPayment(false);
+    }
+  };
+
+  // Handle customer cancelling an unpaid pending order and releasing stock
+  const handleCancelOrder = async () => {
+    if (!window.confirm('Are you sure you want to cancel this order and release the reserved items?')) {
+      return;
+    }
+
+    try {
+      setCancellingOrder(true);
+      await cancelPaymentApi(order.id);
+      const refreshed = await fetchOrderByIdApi(id);
+      setOrder(refreshed);
+      setPaymentNotice({
+        type: 'info',
+        message: 'Order cancelled successfully and reserved inventory was restored.'
+      });
+    } catch (err) {
+      console.error('Failed to cancel order:', err);
+      setPaymentNotice({
+        type: 'error',
+        message: err.response?.data?.error?.message || 'Failed to cancel order.'
+      });
+    } finally {
+      setCancellingOrder(false);
+    }
+  };
 
   const getStatusBadge = (status) => {
     switch (status?.toLowerCase()) {
@@ -96,6 +188,48 @@ export const OrderDetailPage = () => {
           <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
             <Clock className="w-4 h-4" />
             <span className="capitalize">Pending</span>
+          </span>
+        );
+    }
+  };
+
+  const getPaymentBadge = (paymentStatus) => {
+    switch (paymentStatus?.toLowerCase()) {
+      case 'paid':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Paid (Stripe Verified)</span>
+          </span>
+        );
+      case 'failed':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
+            <AlertCircle className="w-3.5 h-3.5" />
+            <span>Payment Failed</span>
+          </span>
+        );
+      case 'expired':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-300">
+            <Clock className="w-3.5 h-3.5" />
+            <span>Payment Expired</span>
+          </span>
+        );
+      case 'cancelled':
+        return (
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-300">
+            <Ban className="w-3.5 h-3.5" />
+            <span>Payment Cancelled</span>
+          </span>
+        );
+      case 'pending':
+      case 'unpaid':
+      default:
+        return (
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+            <CreditCard className="w-3.5 h-3.5" />
+            <span>Payment Pending</span>
           </span>
         );
     }
@@ -148,6 +282,7 @@ export const OrderDetailPage = () => {
 
   const items = order.items || [];
   const totalItemCount = items.reduce((acc, itm) => acc + (itm.quantity || 0), 0);
+  const isUnpaid = order.paymentStatus !== 'paid' && order.status !== 'cancelled';
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
@@ -161,6 +296,33 @@ export const OrderDetailPage = () => {
           <span>Back to All Orders</span>
         </Link>
       </div>
+
+      {/* Payment Notification Banner */}
+      {paymentNotice && (
+        <div
+          className={`mb-6 p-4 rounded-xl text-sm flex items-start space-x-3 shadow-xs animate-fade-in ${
+            paymentNotice.type === 'success'
+              ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+              : paymentNotice.type === 'warning'
+              ? 'bg-amber-50 border border-amber-200 text-amber-800'
+              : paymentNotice.type === 'info'
+              ? 'bg-blue-50 border border-blue-200 text-blue-800'
+              : 'bg-rose-50 border border-rose-200 text-rose-800'
+          }`}
+        >
+          {paymentNotice.type === 'success' ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+          ) : (
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+          )}
+          <div className="flex-1">
+            <p className="font-semibold">{paymentNotice.message}</p>
+          </div>
+          <button onClick={() => setPaymentNotice(null)} className="font-bold opacity-60 hover:opacity-100">
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Main Order Card */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm mb-8">
@@ -179,8 +341,11 @@ export const OrderDetailPage = () => {
               </p>
             </div>
 
-            <div className="flex flex-col items-start sm:items-end space-y-1.5">
-              {getStatusBadge(order.status)}
+            <div className="flex flex-col items-start sm:items-end space-y-2">
+              <div className="flex items-center space-x-2">
+                {getStatusBadge(order.status)}
+                {getPaymentBadge(order.paymentStatus)}
+              </div>
               <span className="text-xs text-slate-500">
                 Currency:{' '}
                 <span className="font-semibold text-slate-700 uppercase">{order.currency || 'INR'}</span>
@@ -196,8 +361,50 @@ export const OrderDetailPage = () => {
             <span>Verified Customer Account:</span>
             <span className="font-semibold text-slate-900">{user?.email || 'Authenticated Owner'}</span>
           </div>
-          <span className="text-slate-400">Historical Snapshot Preserved</span>
+          <span className="text-slate-400">PostgreSQL Immutable Snapshot</span>
         </div>
+
+        {/* Unpaid Action Callout */}
+        {isUnpaid && (
+          <div className="p-6 bg-gradient-to-r from-indigo-50/70 to-blue-50/70 border-b border-indigo-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center space-x-2 text-indigo-950 font-bold text-sm">
+                <CreditCard className="w-4 h-4 text-indigo-600" />
+                <span>Complete Payment with Stripe</span>
+              </div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Items remain reserved in stock for this order. Click below to open secure Stripe Checkout.
+              </p>
+            </div>
+
+            <div className="flex items-center space-x-2.5">
+              <button
+                onClick={handleCancelOrder}
+                disabled={cancellingOrder || initiatingPayment}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors disabled:opacity-50"
+              >
+                {cancellingOrder ? 'Cancelling...' : 'Cancel Order'}
+              </button>
+              <button
+                onClick={handlePayNow}
+                disabled={initiatingPayment || cancellingOrder}
+                className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs shadow-md shadow-blue-500/20 transition-all active:scale-95 disabled:opacity-50"
+              >
+                {initiatingPayment ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Connecting to Stripe...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Pay {formatCurrency(order.totalAmount || order.total)}</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Itemized Table */}
         <div className="p-6 sm:p-8">
@@ -267,4 +474,3 @@ export const OrderDetailPage = () => {
 };
 
 export default OrderDetailPage;
-

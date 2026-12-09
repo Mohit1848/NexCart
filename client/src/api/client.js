@@ -231,9 +231,38 @@ export const sendAiChatApi = async ({ message, history = [] }) => {
   return response.data.data;
 };
 
+export const sendSupportChatApi = async (message) => {
+  const response = await apiClient.post('/ai/support', { message });
+  return response.data.data;
+};
+
 export const fetchAiStatusApi = async () => {
   const response = await apiClient.get('/ai/status');
   return response.data.data;
 };
 
+/**
+ * Stripe Payment API calls
+ */
+export const fetchPaymentConfigApi = async () => {
+  const response = await apiClient.get('/payments/config');
+  return response.data.data;
+};
+
+export const createCheckoutSessionApi = async (orderId) => {
+  const response = await apiClient.post('/payments/checkout-session', { orderId });
+  return response.data.data;
+};
+
+export const verifyPaymentApi = async (orderId) => {
+  const response = await apiClient.post(`/payments/verify/${orderId}`);
+  return response.data.data;
+};
+
+export const cancelPaymentApi = async (orderId) => {
+  const response = await apiClient.post(`/payments/cancel/${orderId}`);
+  return response.data.data;
+};
+
 export default apiClient;
+

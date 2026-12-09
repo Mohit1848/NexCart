@@ -52,6 +52,8 @@ export const getOrderById = async (orderId, userId) => {
       o.user_id AS "userId",
       o.order_number AS "orderNumber",
       o.status,
+      o.payment_status AS "paymentStatus",
+      o.stripe_session_id AS "stripeSessionId",
       o.currency,
       o.subtotal::float AS subtotal,
       o.total_amount::float AS "totalAmount",
@@ -96,6 +98,8 @@ export const getOrderByUserAndIdempotencyKey = async (userId, idempotencyKey) =>
       o.user_id AS "userId",
       o.order_number AS "orderNumber",
       o.status,
+      o.payment_status AS "paymentStatus",
+      o.stripe_session_id AS "stripeSessionId",
       o.currency,
       o.subtotal::float AS subtotal,
       o.total_amount::float AS "totalAmount",
@@ -149,6 +153,8 @@ export const getUserOrders = async (userId, { page = 1, limit = 10 } = {}) => {
       o.user_id AS "userId",
       o.order_number AS "orderNumber",
       o.status,
+      o.payment_status AS "paymentStatus",
+      o.stripe_session_id AS "stripeSessionId",
       o.currency,
       o.subtotal::float AS subtotal,
       o.total_amount::float AS "totalAmount",
@@ -375,12 +381,14 @@ export const processCheckout = async (userId, { idempotencyKey = null } = {}) =>
          user_id,
          order_number,
          status,
+         payment_status,
          currency,
          subtotal,
          total_amount,
-         idempotency_key
-       ) VALUES ($1, $2, 'pending', 'INR', $3::numeric, $4::numeric, $5)
-       RETURNING id, order_number AS "orderNumber", status, currency, 
+         idempotency_key,
+         expires_at
+       ) VALUES ($1, $2, 'pending', 'unpaid', 'INR', $3::numeric, $4::numeric, $5, NOW() + INTERVAL '30 minutes')
+       RETURNING id, order_number AS "orderNumber", status, payment_status AS "paymentStatus", currency, 
                  subtotal::float, total_amount::float AS "totalAmount", total_amount::float AS total,
                  idempotency_key AS "idempotencyKey", created_at AS "createdAt", updated_at AS "updatedAt";`,
       [userId, orderNumber, subtotalStr, totalAmountStr, idempotencyKey]

@@ -1,15 +1,17 @@
 # NexCart — AI-Powered E-Commerce Platform
 
-A production-grade, AI-assisted full-stack e-commerce web application with intelligent product recommendations grounded in a PostgreSQL database.
+> **Current documentation:** See [the complete project guide](docs/PROJECT_GUIDE.md). Portions of this older README are outdated, including its Gemini, admin-directory and test-count descriptions. Stripe is unfinished and the project is not ready for real payments.
+
+A development-stage, AI-assisted full-stack e-commerce application with product recommendations grounded in a PostgreSQL database.
 
 ## 🚀 Tech Stack
 
 - **Frontend**: React (Vite), Tailwind CSS, React Router, Lucide Icons, Axios
-- **Admin Dashboard**: React, Tailwind CSS, Charting
+- **Admin Dashboard**: React and Tailwind CSS, within the customer application
 - **Backend**: Node.js, Express.js (RESTful API architecture)
 - **Database**: PostgreSQL 18+ (Raw SQL queries with `pg` connection pool, versioned migrations)
 - **Authentication**: JWT & bcrypt password hashing with Role-Based Access Control (RBAC)
-- **AI Integration**: Google Gemini API (Backend-grounded product discovery)
+- **AI Integration**: OpenAI (optional), Sentence Transformers and an in-memory Qdrant index
 
 ## 📁 Monorepo Architecture
 
@@ -21,7 +23,7 @@ nexcart/
       components/ # Navbar, Footer, ProductCard, ProductSkeleton
       pages/      # HomePage, ProductsPage, ProductDetailPage, NotFoundPage
       App.jsx     # Route architecture
-  admin/          # Merchant/Admin dashboard (React + Vite)
+  admin/          # Reserved directory; admin pages are in client/src/pages
   server/         # Node.js + Express REST API backend
     src/
       config/     # Database pool and JWT configuration
@@ -33,7 +35,8 @@ nexcart/
       validators/ # Input validation schemas
       app.js      # Express app setup and middleware pipeline
       server.js   # HTTP server entry point
-    tests/        # Integration and unit tests (45 tests in Vitest + Supertest)
+    tests/        # Integration and unit tests (Vitest + Supertest)
+  ai-service/     # FastAPI embeddings and in-memory vector search
   database/
     migrations/   # SQL migration files
     seeds/        # Database seed scripts
@@ -43,7 +46,7 @@ nexcart/
 ## 🛠️ Quick Start (Development)
 
 ### Prerequisites
-- Node.js (v18+ recommended, detected: v22.17.x)
+- Node.js 22
 - npm (v9+ recommended, detected: 11.x)
 - PostgreSQL (v14+ recommended, detected: v18.x)
 - Git
@@ -60,7 +63,7 @@ npm run db:migrate   # Applies transactional SQL migrations
 npm run db:seed      # Populates catalog with realistic categories & products
 npm run db:verify    # Inspects schema, tables, and constraints
 
-# Run Automated Test Suite (45 Tests)
+# Run automated tests against an isolated test database
 npm test
 
 # Start Development Server (Runs on port 5000)

@@ -14,7 +14,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { sendAiChatApi, formatCurrency } from '../api/client';
+import { sendAiChatApi, sendSupportChatApi, formatCurrency } from '../api/client';
 
 const QUICK_PROMPTS = [
   '🎧 Headphones under ₹4,000',
@@ -40,6 +40,7 @@ export const AiAssistantDrawer = () => {
 
   const [inputValue, setInputValue] = useState('');
   const [loading, setLoading] = useState(false);
+  const [supportMode, setSupportMode] = useState(false);
   const [addingId, setAddingId] = useState(null);
   const [addedIds, setAddedIds] = useState({});
   const [errorNotice, setErrorNotice] = useState(null);
@@ -104,7 +105,7 @@ export const AiAssistantDrawer = () => {
     setLoading(true);
 
     try {
-      const data = await sendAiChatApi({
+      const data = supportMode ? await sendSupportChatApi(text) : await sendAiChatApi({
         message: text,
         history: historyPayload
       });
@@ -116,6 +117,7 @@ export const AiAssistantDrawer = () => {
         products: Array.isArray(data.products) ? data.products : [],
         isAiGrounded: data.isAiGrounded,
         source: data.source,
+        citations: data.citations || [],
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
 
@@ -263,15 +265,19 @@ export const AiAssistantDrawer = () => {
             </div>
 
             {/* Quick Prompt Chips */}
+            <div className="flex gap-2 px-4 pt-3 text-sm">
+              <button type="button" onClick={() => setSupportMode(false)} className={`px-3 py-1 rounded-full ${!supportMode ? 'bg-blue-600 text-white' : 'bg-slate-100'}`}>Shopping</button>
+              <button type="button" onClick={() => setSupportMode(true)} className={`px-3 py-1 rounded-full ${supportMode ? 'bg-blue-600 text-white' : 'bg-slate-100'}`}>Support</button>
+            </div>
             <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 overflow-x-auto scrollbar-none flex items-center space-x-2">
               <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0">
                 Quick:
               </span>
-              {QUICK_PROMPTS.map((prompt, i) => (
+              {(supportMode ? ['How do I use my wishlist?', 'Where can I see my orders?', 'What is the return policy?'] : QUICK_PROMPTS).map((prompt, i) => (
                 <button
                   key={i}
                   disabled={loading}
-                  onClick={() => handleSendMessage(prompt.replace(/^[^\s]+\s/, ''))}
+                  onClick={() => handleSendMessage(supportMode ? prompt : prompt.replace(/^[^\s]+\s/, ''))}
                   className="shrink-0 text-xs font-medium px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50/50 transition-colors shadow-2xs disabled:opacity-50"
                 >
                   {prompt}
@@ -305,6 +311,18 @@ export const AiAssistantDrawer = () => {
                         <User className="w-4 h-4" />
                       ) : (
                         <Bot className="w-4 h-4" />
+                      )}
+
+                      {msg.citations?.length > 0 && (
+                        <details className="mt-3 text-xs text-slate-600">
+                          <summary className="cursor-pointer font-semibold">Sources ({msg.citations.length})</summary>
+                          {msg.citations.map((citation, index) => (
+                            <div key={index} className="mt-2 border-l-2 border-blue-200 pl-2">
+                              <strong>{citation.source}: {citation.title}</strong>
+                              <p>{citation.excerpt}</p>
+                            </div>
+                          ))}
+                        </details>
                       )}
                     </div>
 

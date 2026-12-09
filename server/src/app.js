@@ -13,6 +13,7 @@ import wishlistRoutes from './routes/wishlist.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import orderRoutes from './routes/order.routes.js';
 import aiRoutes from './routes/ai.routes.js';
+import paymentRoutes, { stripeWebhook } from './routes/payment.routes.js';
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -23,7 +24,8 @@ app.use(helmet());
 // CORS Configuration
 const allowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
-  process.env.ADMIN_URL || 'http://localhost:5174'
+  process.env.ADMIN_URL || 'http://localhost:5174',
+  ...(process.env.NODE_ENV !== 'production' ? ['http://127.0.0.1:5173', 'http://127.0.0.1:5174'] : [])
 ];
 
 app.use(cors({
@@ -43,6 +45,13 @@ if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
 
+// Dedicated Stripe Webhook Endpoint (Mounted with raw Buffer parsing before global JSON parsers)
+app.post(
+  '/api/payments/webhook',
+  express.raw({ type: '*/*' }),
+  stripeWebhook
+);
+
 // Body Parsing Middleware
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -58,6 +67,7 @@ app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // Root route welcoming message
 app.get('/', (req, res) => {

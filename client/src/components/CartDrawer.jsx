@@ -1,10 +1,16 @@
-import React from 'react';
-import { X, Trash2, ShoppingBag, ArrowRight, AlertTriangle, ShieldCheck, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Trash2, ShoppingBag, ArrowRight, AlertTriangle, ShieldCheck, Sparkles, Loader2, CreditCard } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { formatCurrency } from '../api/client';
-import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { formatCurrency, checkoutApi, createCheckoutSessionApi } from '../api/client';
+import { Link, useNavigate } from 'react-router-dom';
 
 export const CartDrawer = () => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [checkoutError, setCheckoutError] = useState(null);
+
   const {
     cart,
     isCartOpen,
@@ -16,6 +22,53 @@ export const CartDrawer = () => {
     actionError,
     setActionError
   } = useCart();
+
+  const handleProceedToCheckout = async () => {
+    try {
+      setCheckingOut(true);
+      setCheckoutError(null);
+
+      // 1. Ensure user is authenticated
+      if (!user) {
+        setIsCartOpen(false);
+        navigate('/login?redirect=cart');
+        return;
+      }
+
+      // 2. Perform atomic checkout in PostgreSQL (locks stock, snapshots items, clears cart)
+      const idempotencyKey = `chk_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+      const order = await checkoutApi(idempotencyKey);
+
+      // 3. Initiate Stripe Checkout Session for the verified order
+      try {
+        const sessionData = await createCheckoutSessionApi(order.id);
+        if (sessionData?.sessionUrl) {
+          // Clear frontend cart state
+          await clear();
+          setIsCartOpen(false);
+          // Redirect to official Stripe Checkout page
+          window.location.href = sessionData.sessionUrl;
+          return;
+        }
+      } catch (paymentErr) {
+        console.warn('Stripe checkout session initiation notice:', paymentErr.message);
+      }
+
+      // Fallback if Stripe is not configured or in dev mode: navigate to customer order details
+      await clear();
+      setIsCartOpen(false);
+      navigate(`/orders/${order.id}`);
+    } catch (err) {
+      console.error('Checkout failed:', err);
+      setCheckoutError(
+        err.response?.data?.error?.message ||
+        err.message ||
+        'Failed to process checkout. Please check item availability and try again.'
+      );
+    } finally {
+      setCheckingOut(false);
+    }
+  };
 
   if (!isCartOpen) return null;
 
@@ -172,12 +225,30 @@ export const CartDrawer = () => {
 
               {/* Checkout Action */}
               <div className="space-y-2">
+                {checkoutError && (
+                  <div className="bg-rose-50 border border-rose-200 text-rose-700 p-2.5 rounded-lg text-xs flex items-center justify-between">
+                    <span>{checkoutError}</span>
+                    <button onClick={() => setCheckoutError(null)} className="text-rose-500 font-bold ml-2">×</button>
+                  </div>
+                )}
+
                 <button
-                  onClick={() => alert('Order Processing, ACID Stock Locking & Stripe Integration unlock in Phase 7!')}
-                  className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center space-x-2"
+                  onClick={handleProceedToCheckout}
+                  disabled={loading || checkingOut || cart.items.length === 0}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs shadow-lg shadow-blue-600/20 transition-all flex items-center justify-center space-x-2 active:scale-95"
                 >
-                  <span>Proceed to Checkout</span>
-                  <ArrowRight className="w-4 h-4" />
+                  {checkingOut ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Processing Order & Stripe Payment...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard className="w-4 h-4" />
+                      <span>Pay with Stripe ({formatCurrency(cart.totalAmount)})</span>
+                      <ArrowRight className="w-4 h-4 ml-1" />
+                    </>
+                  )}
                 </button>
 
                 <button

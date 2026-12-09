@@ -11,6 +11,7 @@ import {
   validateCreateProduct,
   validateUpdateProduct
 } from '../validators/product.validators.js';
+import { semanticSearch } from '../services/semantic-search.service.js';
 
 export const listProducts = async (req, res, next) => {
   try {
@@ -26,7 +27,9 @@ export const listProducts = async (req, res, next) => {
       });
     }
 
-    const result = await getProducts(validation.data);
+    const result = req.query.mode === 'semantic'
+      ? await semanticSearch(validation.data)
+      : await getProducts(validation.data);
     res.status(200).json({
       success: true,
       data: result

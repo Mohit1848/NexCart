@@ -8,6 +8,16 @@ const ALLOWED_SORT_ORDERS = ['asc', 'desc'];
 export const validateProductQuery = (query) => {
   const errors = [];
 
+  let maxPrice = null;
+  if (query.maxPrice !== undefined) {
+    const rawPrice = typeof query.maxPrice === 'string' ? query.maxPrice.trim() : '';
+    if (!/^(?:\d+)(?:\.\d{1,2})?$/.test(rawPrice) || !Number.isFinite(Number(rawPrice))) {
+      errors.push('maxPrice must be a non-negative amount with at most two decimal places');
+    } else {
+      maxPrice = Number(rawPrice);
+    }
+  }
+
   let page = parseInt(query.page || '1', 10);
   if (isNaN(page) || page < 1) {
     errors.push('Page must be a positive integer');
@@ -40,6 +50,7 @@ export const validateProductQuery = (query) => {
       limit,
       category: query.category ? query.category.trim() : null,
       search: query.search ? query.search.trim() : (query.q ? query.q.trim() : null),
+      maxPrice,
       sortBy,
       order
     }
